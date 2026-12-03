@@ -1,0 +1,63 @@
+name: Deploy infra
+
+# infra/ が main に push されたら cdk deploy する
+# (最初の1回は GitHub 用のロールがまだ無いので、手元から cdk deploy する)
+on:
+  push:
+    branches: [main]
+    paths:
+      - "infra/**"
+      - ".github/workflows/deploy-infra.yml"
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-infra
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION || 'ap-northeast-1' }}
+
+jobs:
+  deploy:
+    name: cdk deploy
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: infra/requirements.txt
+
+      # CDK の CLI は Node.js 製 (Python 版の CDK も裏で Node.js を使う)
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Install CDK
+        run: |
+          npm install -g aws-cdk
+          pip install -r requirements.txt
+
+      - name: cdk diff
+        run: cdk diff
+
+      - name: cdk deploy
+        run: cdk deploy --require-approval never
