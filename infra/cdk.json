@@ -7,6 +7,6 @@
   "context": {
     "githubRepo": "designcube1234/laravel-ecs-demo",
     "githubBranch": "main",
-    "createOidcProvider": true
+    "createOidcProvider": false
   }
 }
